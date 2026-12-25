@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="لعبة صفقة مونوبولي بواجهة عربية وبطاقات إنجليزية مع ترجمة عربية — العب أوفلاين أو أونلاين بالغرف وروابط الدعوة." />
+  <meta name="theme-color" content="#114431" />
+  <title>صفقة مونوبولي | أوفلاين وأونلاين</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-badge">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#f7dfa0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 10l9-6 9 6-9 6-9-6z"/>
+              <path d="M5 12.5V17c0 1.5 3.1 3 7 3s7-1.5 7-3v-4.5"/>
+            </svg>
+          </div>
+          <div>
+            <h1>صفقة مونوبولي</h1>
+            <div class="brand-sub">
+              <span>بطاقات إنجليزية مترجمة</span>
+              <span class="conn-pill" id="conn-pill">
+                <span class="conn-dot offline" id="conn-dot"></span>
+                <span id="conn-text">أوفلاين</span>
+              </span>
+              <span class="pill pill-gold" id="active-room-badge" style="display:none;direction:ltr;"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button id="btn-toggle-ar" type="button" class="btn-soft">
+            <span id="ar-toggle-label">الترجمة: ظاهرة</span>
+          </button>
+          <button id="btn-invite-top" type="button" class="btn-soft" style="display:none;">📩 دعوة</button>
+          <button id="btn-chat" type="button" class="btn-soft" style="display:none;">💬 دردشة <span id="chat-badge"></span></button>
+          <button id="btn-log" type="button" class="btn-soft">السجل (<span id="log-count">0</span>)</button>
+          <button id="btn-rules" type="button" class="btn-soft">القوانين</button>
+          <button id="btn-sound" type="button" class="btn-soft" aria-label="الصوت">🔊</button>
+          <button id="btn-menu" type="button" class="btn-gold">القائمة / غرفة</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="toast-region" role="region" aria-label="إشعارات اللعبة"></div>
+    <p class="sr-only">إعلانات اللعبة</p>
+    <div id="live-announcer" class="sr-only" aria-live="polite"></div>
+
+    <main class="main-wrap">
+      <!-- Pending waiting banner for online turns -->
+      <div id="waiting-banner" class="waiting-banner" style="display:none;">
+        <span id="waiting-text">بانتظار اللاعب...</span>
+        <button id="btn-ai-takeover" type="button" class="btn-soft" style="display:none;">🤖 دع البوت يلعب بدلاً منه</button>
+      </div>
+
+      <!-- Opponents -->
+      <section id="opponents-row" class="opponents-grid cols-2" aria-label="الخصوم"></section>
+
+      <!-- Center Table -->
+      <section class="table-panel center-bar" aria-label="وسط الطاولة">
+        <div class="piles">
+          <div class="pile-col">
+            <div class="card-back">
+              <div style="position:relative;z-index:2;text-align:center;line-height:1;">
+                <div style="font-size:9px;font-weight:900;color:#f7dfa0;direction:ltr;">DEAL</div>
+                <div id="deck-count" style="font-size:16px;font-weight:900;color:#fff;margin-top:2px;">106</div>
+              </div>
+            </div>
+            <span>السحب</span>
+          </div>
+          <div class="pile-col">
+            <div id="discard-slot" class="discard-slot">
+              <span style="font-size:10px;color:rgba(189,209,198,0.7);">فارغ</span>
+            </div>
+            <span>الرمي (<span id="discard-count">0</span>)</span>
+          </div>
+        </div>
+
+        <div class="turn-center">
+          <div class="turn-badge">
+            <span class="turn-dot" id="turn-dot"></span>
+            <span id="turn-label">جاهز للبدء</span>
+          </div>
+          <div class="pips-row">
+            <span>الحركات المتبقية:</span>
+            <div class="action-pips" id="action-pips">
+              <span class="action-pip filled"></span>
+              <span class="action-pip filled"></span>
+              <span class="action-pip filled"></span>
+            </div>
+            <strong id="action-count-text" style="color:#fff;">3 / 3</strong>
+          </div>
+          <div id="last-event" class="last-event">اختر اللعب أوفلاين أو أنشئ غرفة أونلاين وادعُ أصدقاءك!</div>
+        </div>
+
+        <div class="center-right">
+          <div style="font-size:11px;color:var(--muted-light);">الهدف: <strong style="color:#f7dfa0;">3 مجموعات كاملة</strong></div>
+          <button id="btn-end-turn" type="button" class="btn-gold" disabled>إنهاء الدور</button>
+        </div>
+      </section>
+
+      <!-- Active Player Board -->
+      <section id="player-board" class="table-panel board-panel" aria-label="طاولتك">
+        <div class="board-head">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong id="my-name-heading" style="font-size:15px;">طاولتك</strong>
+            <span class="pill pill-gold" id="my-sets-badge">المجموعات المكتملة: 0 / 3</span>
+            <span class="pill pill-green" id="my-bank-badge">البنك: $0M</span>
+          </div>
+          <span style="font-size:11px;color:var(--muted-light);">انقر على أي عقار جوكر لتبديل لونه مجاناً خلال دورك</span>
+        </div>
+        <div class="board-grid">
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+              <strong style="font-size:12px;color:var(--gold-bright);">العقارات (Properties)</strong>
+              <span id="my-props-count" style="font-size:11px;color:var(--muted-light);">0 بطاقة</span>
+            </div>
+            <div id="my-properties" class="zone-box">
+              <div class="zone-empty">لا توجد عقارات بعد — ضع بطاقات العقارات هنا لتجميع 3 مجموعات كاملة!</div>
+            </div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+              <strong style="font-size:12px;color:#8ff0bf;">البنك (Bank)</strong>
+              <strong id="my-bank-total" style="font-size:12px;color:#8ff0bf;">$0M</strong>
+            </div>
+            <div id="my-bank" class="zone-box">
+              <div class="zone-empty">البنك فارغ — ضع النقود أو بطاقات الأوامر هنا للدفع</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Hand -->
+      <section class="table-panel hand-panel" aria-label="أوراق يدك">
+        <div class="hand-head">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong style="font-size:13px;">أوراق يدك</strong>
+            <span class="pill" id="hand-count-badge">0 / 7</span>
+          </div>
+          <div id="hand-hint" style="font-size:12px;font-weight:700;color:#f7dfa0;">انقر على أي بطاقة لعرض الترجمة واللعب بها</div>
+        </div>
+        <div id="my-hand" class="hand-scroll"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 1. Setup / Home Modal (Offline + Online Rooms) -->
+  <dialog id="dlg-setup" class="game-dialog narrow" closedby="none" aria-labelledby="setup-title">
+    <div class="dlg-body" style="display:flex;flex-direction:column;gap:14px;">
+      <div style="text-align:center;">
+        <div style="display:inline-flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:15px;background:linear-gradient(145deg,#c92a2a,#831111);border:2px solid #f2cf7e;margin-bottom:6px;">
+          <span style="direction:ltr;font-weight:900;color:#f7dfa0;font-size:13px;">DEAL</span>
+        </div>
+        <h1 id="setup-title" style="margin:0;font-size:22px;font-weight:900;color:#f7dfa0;">صفقة مونوبولي</h1>
+        <p style="margin:4px 0 0;font-size:12px;color:var(--muted-light);">أوفلاين وأونلاين بالغرف والدعوات • 106 بطاقة إنجليزية مترجمة للعربية</p>
+      </div>
+
+      <div>
+        <label for="setup-player-name" style="display:block;font-size:12px;font-weight:800;color:#f7dfa0;margin-bottom:5px;">اسمك في اللعبة</label>
+        <input id="setup-player-name" type="text" class="input-field" value="أنت" maxlength="16" placeholder="أدخل اسمك..." />
+      </div>
+
+      <div class="mode-tabs" role="tablist">
+        <button type="button" role="tab" class="mode-tab active" data-tab="offline" aria-selected="true">📴 لعب أوفلاين</button>
+        <button type="button" role="tab" class="mode-tab" data-tab="online" aria-selected="false">🌐 أونلاين (غرف ودعوات)</button>
+      </div>
+
+      <!-- Offline Panel -->
+      <div id="panel-offline" style="display:flex;flex-direction:column;gap:11px;font-size:12px;">
+        <div>
+          <div style="font-weight:800;color:#f7dfa0;margin-bottom:5px;">نمط الأوفلاين</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button type="button" data-offmode="ai" class="btn-soft active off-mode">🤖 ضد الذكاء الاصطناعي</button>
+            <button type="button" data-offmode="local" class="btn-soft off-mode">👥 تمرير الجهاز (محلي)</button>
+          </div>
+        </div>
+        <div>
+          <div style="font-weight:800;color:#f7dfa0;margin-bottom:5px;">عدد اللاعبين</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+            <button type="button" data-count="2" class="btn-soft off-count">2</button>
+            <button type="button" data-count="3" class="btn-soft active off-count">3</button>
+            <button type="button" data-count="4" class="btn-soft off-count">4</button>
+          </div>
+        </div>
+        <div id="off-diff-wrap">
+          <div style="font-weight:800;color:#f7dfa0;margin-bottom:5px;">صعوبة الذكاء الاصطناعي</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+            <button type="button" data-diff="easy" class="btn-soft off-diff">سهل</button>
+            <button type="button" data-diff="medium" class="btn-soft active off-diff">متوازن</button>
+            <button type="button" data-diff="hard" class="btn-soft off-diff">ذكي</button>
+          </div>
+        </div>
+        <button id="btn-start-offline" type="button" class="btn-gold btn-lg">ابدأ اللعب أوفلاين</button>
+      </div>
+
+      <!-- Online Panel -->
+      <div id="panel-online" style="display:none;flex-direction:column;gap:12px;font-size:12px;">
+        <div id="online-status-box" style="padding:9px 12px;border-radius:10px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);font-size:12px;">
+          جاري التحقق من اتصال السيرفر...
+        </div>
+
+        <button id="btn-create-room" type="button" class="btn-gold btn-lg">➕ إنشاء غرفة جديدة ودعوة الأصدقاء</button>
+
+        <div style="border-top:1px solid rgba(255,255,255,0.12);padding-top:10px;">
+          <label for="join-code-input" style="display:block;font-weight:800;color:#f7dfa0;margin-bottom:6px;">أو ادخل غرفة بكود الدعوة</label>
+          <div style="display:flex;gap:8px;">
+            <input id="join-code-input" type="text" class="input-field code-input" maxlength="6" placeholder="K7M4P2" />
+            <button id="btn-join-room" type="button" class="btn-emerald" style="white-space:nowrap;">دخول الغرفة</button>
+          </div>
+        </div>
+
+        <details style="font-size:11px;color:var(--muted-light);">
+          <summary style="cursor:pointer;font-weight:700;">إعدادات متقدمة (عنوان السيرفر)</summary>
+          <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">
+            <input id="custom-server-url" type="text" class="input-field" style="direction:ltr;font-size:12px;" placeholder="wss://your-server.example.com" />
+            <button id="btn-save-server" type="button" class="btn-soft">حفظ وإعادة الاتصال</button>
+          </div>
+        </details>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;border-top:1px solid rgba(255,255,255,0.1);padding-top:10px;">
+        <span style="color:var(--muted-light);font-weight:700;">ترجمة البطاقات</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" data-tr="always" class="btn-soft active tr-opt">ظاهرة دائماً</button>
+          <button type="button" data-tr="zoom" class="btn-soft tr-opt">عند التكبير</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 2. Online Room Lobby & Invite Modal -->
+  <dialog id="dlg-lobby" class="game-dialog narrow" closedby="none" aria-labelledby="lobby-title">
+    <div class="dlg-head">
+      <h1 id="lobby-title">غرفة اللعب — دعوة الأصدقاء</h1>
+      <button id="btn-lobby-leave" type="button" class="btn-soft">مغادرة</button>
+    </div>
+    <div class="dlg-body" style="display:flex;flex-direction:column;gap:12px;">
+      <div class="room-code-box">
+        <div style="font-size:11px;font-weight:700;color:var(--muted-light);">كود الغرفة (أرسله لأصدقائك)</div>
+        <div id="lobby-code" class="room-code-text">------</div>
+        <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:8px;">
+          <button id="btn-copy-code" type="button" class="btn-soft">📋 نسخ الكود</button>
+          <button id="btn-copy-link" type="button" class="btn-gold">🔗 نسخ رابط الدعوة</button>
+          <a id="btn-share-wa" href="#" target="_blank" rel="noopener" class="btn-wa">واتساب</a>
+          <button id="btn-share-native" type="button" class="btn-soft" style="display:none;">مشاركة</button>
+        </div>
+        <div id="lobby-link-preview" style="margin-top:8px;font-size:10.5px;direction:ltr;color:var(--muted-light);word-break:break-all;"></div>
+        <div id="lobby-lan-links" style="margin-top:6px;font-size:10.5px;color:#8ff0bf;"></div>
+      </div>
+
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <strong style="font-size:13px;color:#f7dfa0;">اللاعبون في الغرفة (<span id="lobby-count">0/4</span>)</strong>
+          <button id="btn-lobby-add-bot" type="button" class="btn-soft" style="display:none;">+ إضافة بوت ذكي</button>
+        </div>
+        <div id="lobby-seats" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+
+      <div id="lobby-host-settings" style="display:none;gap:8px;align-items:center;justify-content:space-between;font-size:12px;background:rgba(0,0,0,0.22);padding:8px 12px;border-radius:10px;">
+        <span style="font-weight:700;">الحد الأقصى:</span>
+        <div style="display:flex;gap:4px;">
+          <button type="button" class="btn-soft lobby-max" data-max="2">2</button>
+          <button type="button" class="btn-soft lobby-max" data-max="3">3</button>
+          <button type="button" class="btn-soft lobby-max" data-max="4">4</button>
+        </div>
+      </div>
+
+      <button id="btn-lobby-start" type="button" class="btn-gold btn-lg" style="display:none;">ابدأ المباراة الآن</button>
+      <div id="lobby-wait-msg" style="display:none;text-align:center;font-size:12px;color:var(--muted-light);">بانتظار قيام مضيف الغرفة ببدء المباراة...</div>
+    </div>
+  </dialog>
+
+  <!-- 3. Card Inspect / Play Modal -->
+  <dialog id="dlg-card" class="game-dialog" closedby="any" aria-labelledby="dlg-card-title">
+    <div class="dlg-head">
+      <h1 id="dlg-card-title">تفاصيل البطاقة</h1>
+      <button type="button" id="dlg-card-close" class="btn-soft">إغلاق ✕</button>
+    </div>
+    <div id="dlg-card-body" class="dlg-body" style="display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;justify-content:center;"></div>
+  </dialog>
+
+  <!-- 4. Interactive Choice / Action / Payment / JSN Modal -->
+  <dialog id="dlg-prompt" class="game-dialog wide" closedby="none" aria-labelledby="dlg-prompt-title">
+    <div class="dlg-head">
+      <h1 id="dlg-prompt-title">اختر إجراءً</h1>
+      <button type="button" id="dlg-prompt-cancel" class="btn-soft" style="display:none;">إلغاء</button>
+    </div>
+    <div id="dlg-prompt-body" class="dlg-body" style="display:flex;flex-direction:column;gap:12px;"></div>
+    <div id="dlg-prompt-footer" class="dlg-foot" style="display:none;"></div>
+  </dialog>
+
+  <!-- 5. Pass & Play Privacy Curtain -->
+  <dialog id="dlg-pass" class="game-dialog narrow" closedby="none" aria-labelledby="dlg-pass-title">
+    <div class="dlg-body" style="text-align:center;display:flex;flex-direction:column;gap:14px;padding:24px;">
+      <div style="font-size:40px;">🔄</div>
+      <h1 id="dlg-pass-title" style="margin:0;color:#f7dfa0;">مرّر الجهاز للاعب التالي</h1>
+      <p id="dlg-pass-sub" style="margin:0;color:var(--muted-light);font-size:13px;">لا تنظر لأوراق اللاعب الآخر!</p>
+      <button id="btn-pass-ready" type="button" class="btn-gold btn-lg">أنا جاهز — اعرض أوراقي</button>
+    </div>
+  </dialog>
+
+  <!-- 6. Action Log Modal -->
+  <dialog id="dlg-log" class="game-dialog" closedby="any" aria-labelledby="dlg-log-title">
+    <div class="dlg-head">
+      <h1 id="dlg-log-title">سجل أحداث المباراة</h1>
+      <button type="button" id="dlg-log-close" class="btn-soft">إغلاق ✕</button>
+    </div>
+    <div id="log-list" class="dlg-body" style="display:flex;flex-direction:column;gap:6px;font-size:12px;max-height:65dvh;"></div>
+  </dialog>
+
+  <!-- 7. Chat Modal (Online Rooms) -->
+  <dialog id="dlg-chat" class="game-dialog narrow" closedby="any" aria-labelledby="dlg-chat-title">
+    <div class="dlg-head">
+      <h1 id="dlg-chat-title">دردشة الغرفة</h1>
+      <button type="button" id="dlg-chat-close" class="btn-soft">إغلاق ✕</button>
+    </div>
+    <div class="dlg-body" style="display:flex;flex-direction:column;gap:10px;">
+      <div id="chat-messages" style="min-height:180px;max-height:42dvh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;background:rgba(0,0,0,0.25);padding:10px;border-radius:10px;"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn-soft quick-chat">🔥 صفقة قوية!</button>
+        <button type="button" class="btn-soft quick-chat">😂 قل لا فقط!</button>
+        <button type="button" class="btn-soft quick-chat">👏 كفو!</button>
+        <button type="button" class="btn-soft quick-chat">💰 ادفع يا بطل!</button>
+      </div>
+      <form id="chat-form" style="display:flex;gap:6px;">
+        <input id="chat-input" type="text" class="input-field" maxlength="80" placeholder="اكتب رسالة قصيرة..." />
+        <button type="submit" class="btn-gold">إرسال</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- 8. Rules Modal -->
+  <dialog id="dlg-rules" class="game-dialog wide" closedby="any" aria-labelledby="dlg-rules-title">
+    <div class="dlg-head">
+      <h1 id="dlg-rules-title">قوانين لعبة صفقة مونوبولي</h1>
+      <button type="button" id="dlg-rules-close" class="btn-soft">إغلاق ✕</button>
+    </div>
+    <div class="dlg-body" style="display:flex;flex-direction:column;gap:12px;font-size:13px;line-height:1.6;">
+      <div style="padding:12px;border-radius:12px;background:rgba(0,0,0,0.28);border:1px solid var(--gold-dim);">
+        <strong style="color:#f7dfa0;">🎯 الهدف:</strong> أن تكون أول لاعب يجمع <strong>3 مجموعات عقارية كاملة</strong> من ألوان مختلفة.
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;">
+        <div style="padding:12px;border-radius:12px;background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.1);">
+          <strong style="color:#f7dfa0;">🔄 الدور</strong><br>
+          • اسحب بطاقتين (أو 5 إذا كانت يدك فارغة).<br>
+          • العب حتى <strong>3 بطاقات</strong> في الدور.<br>
+          • تخلّص من الزائد عن <strong>7 بطاقات</strong> في النهاية.
+        </div>
+        <div style="padding:12px;border-radius:12px;background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.1);">
+          <strong style="color:#8ff0bf;">💵 البنك والدفع</strong><br>
+          • الدفع من البنك أو العقارات على الطاولة فقط.<br>
+          • <strong>لا يوجد باقٍ!</strong><br>
+          • جوكر كل الألوان قيمته $0M ولا يُدفع.
+        </div>
+      </div>
+      <div style="padding:12px;border-radius:12px;background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.1);">
+        <strong style="color:#f7dfa0;">🏘️ المجموعات والإيجار</strong>
+        <div id="rules-color-table" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;margin-top:8px;font-size:11px;"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 9. Victory Modal -->
+  <dialog id="dlg-win" class="game-dialog narrow" closedby="none" aria-labelledby="dlg-win-title">
+    <div class="dlg-body" style="text-align:center;display:flex;flex-direction:column;gap:14px;padding:24px;">
+      <div style="font-size:48px;">🏆</div>
+      <h1 id="dlg-win-title" style="margin:0;color:#f7dfa0;">مبروك الفوز!</h1>
+      <p id="dlg-win-sub" style="margin:0;font-size:14px;"></p>
+      <div id="dlg-win-sets" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;"></div>
+      <button id="btn-win-rematch" type="button" class="btn-gold btn-lg">العب مرة أخرى</button>
+      <button id="btn-win-menu" type="button" class="btn-soft">العودة للقائمة</button>
+    </div>
+  </dialog>
+
+  <!-- 10. Info Modal (Opponent Bank) -->
+  <dialog id="dlg-info" class="game-dialog" closedby="any" aria-labelledby="dlg-info-title">
+    <div class="dlg-head">
+      <h1 id="dlg-info-title">البنك</h1>
+      <button type="button" id="dlg-info-close" class="btn-soft">إغلاق ✕</button>
+    </div>
+    <div id="dlg-info-body" class="dlg-body"></div>
+  </dialog>
+
+  <script src="/shared/deck.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
